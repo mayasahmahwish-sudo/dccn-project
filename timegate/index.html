@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIMEGATE · Ethernet timing lab with every number explained</title>
+<meta name="description" content="Move a switch clock by a microsecond, trace Ethernet frames, repair a missed deadline, and see why every number is what it is.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ad472c'/%3E%3Cpath d='M5 17h6l3-9 4 16 3-7h6' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<!-- Load order matters: numbers → engine → notes → explain → scope → app -->
+<script src="js/numbers.js" defer></script>
+<script src="js/engine.js" defer></script>
+<script src="js/notes.js" defer></script>
+<script src="js/explain.js" defer></script>
+<script src="js/scope.js" defer></script>
+<script src="js/app.js" defer></script>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand">TIMEGATE</div><span class="subtitle">Ethernet timing lab · every number explained</span>
+  <nav><button id="notesBtn">Model notes</button><button id="regBtn">Numbers</button><button id="mapBtn">Code map</button><button id="reset">↺ Reset lab</button></nav>
+</div></header>
+
+<main>
+  <section class="intro">
+    <div><h1 id="title">The deadline cliff<span>.</span></h1><p id="desc"></p></div>
+    <label>Experiment
+      <select id="preset"><option value="cliff">The deadline cliff</option><option value="sync">Synchronized clocks</option><option value="busy">A busy output port</option><option value="slow">The feedback deadline</option></select>
+    </label>
+  </section>
+
+  <div class="workbench">
+    <section class="stage" aria-label="Network replay">
+      <div class="stage-head"><h2>Network topology</h2><div><span>Reference time</span><output id="time">0 µs</output></div></div>
+      <div class="board"><canvas id="network" role="img" aria-label="Topology: controller and sensor through two switches to the drive"></canvas></div>
+      <div class="legend"><span><i class="key c"></i>Control</span><span><i class="key f"></i>Feedback</span><span><i class="key b"></i>Best effort</span>
+        <label class="follow-frame">Follow frame <select id="focus"></select></label></div>
+      <div class="port-probe" aria-label="Live SW2 output queues">
+        <div class="probe-id"><b>SW2 output</b><span id="localTime">Local 31 µs</span></div>
+        <div class="port-lanes" id="portLanes"></div>
+        <div class="probe-wire"><small>Sending</small><b id="wireFrame">Idle</b><div><i id="wireFill"></i></div></div>
+      </div>
+      <div class="scene" id="scene"><b id="sceneNode">SW2</b><span id="sceneMsg"></span></div>
+      <div class="transport"><div>
+        <button id="play" class="play">▶  Play</button><button id="restart" title="Replay from the beginning">↺</button>
+        <button id="prev" title="Previous event">▏◀</button><button id="next" title="Next event">▶▕</button>
+        <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="8">8×</option></select>
+        <button id="jump">Jump to decision</button></div>
+        <label class="scrub">0<input id="scrub" type="range" min="0" max="3000" value="0" aria-label="Replay time in microseconds"><span id="runEnd" data-n="end" class="numtag" title="Why this length?">µs</span></label>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel-head"><h2>Switch clock</h2><span class="chip">SW2</span></div>
+      <div class="clock-read"><div><output id="offsetValue" class="numtag" data-n="offset" title="Why does this number matter?">+31</output><small>µs</small></div>
+        <div class="nudge"><button id="minus" aria-label="Decrease offset by one microsecond">−</button><button id="plus" aria-label="Increase offset by one microsecond">+</button></div></div>
+      <input id="offset" type="range" min="-40" max="80" value="31" aria-label="Switch 2 clock offset">
+      <div class="scale"><span class="numtag" data-n="N22">−40 µs</span><span class="numtag" data-n="N23">+80 µs</span></div>
+      <div class="quick"><button data-offset="0">Zero</button><button data-offset="30">+30 µs</button><button data-offset="31">+31 µs</button><button data-offset="40">+40 µs</button></div>
+      <div class="fit"><div class="panel-head"><h3>Control frame fit</h3><b id="fitBadge" class="badge">Missed gate</b></div>
+        <div id="fitBar" class="fitbar" role="img"></div><p id="fitText" class="numtag" data-n="avail"></p></div>
+      <button id="repair" class="primary">Repair schedule</button><p id="repairNote" role="status"></p>
+    </aside>
+  </div>
+
+  <section class="kpis" aria-label="Results for the complete run">
+    <div><span>First control arrival</span><strong id="arrivalK" class="numtag" data-n="arrival"></strong><small id="arrivalNote" class="numtag" data-n="margin"></small></div>
+    <div><span>Critical deadlines met</span><strong id="metK" class="numtag" data-n="met"></strong><small>Control and feedback · three cycles</small></div>
+    <div><span>Time for background traffic</span><strong id="shareK" class="numtag" data-n="share"></strong><small>Share of each cycle at SW2</small></div>
+  </section>
+
+  <!-- NEW: where every number comes from -->
+  <section class="why">
+    <div class="card wide" id="inspectCard"><h2>Why this number?</h2><p class="hint">Click any <span class="numtag">underlined number</span> on the page.</p><div id="inspector"></div></div>
+    <div class="card wide"><h2>C1 timeline · where every microsecond goes</h2><div id="timeline" class="tl"></div></div>
+  </section>
+</main>
+<footer><b>TIMEGATE</b><span>Deterministic Ethernet timing lab · open the <i>Numbers</i> and <i>Code map</i> buttons to audit it</span></footer>
+
+<dialog id="notes"><div class="dialog-head"><h2>Model notes</h2><button class="close" aria-label="Close">×</button></div><div class="dialog-body"></div></dialog>
+<dialog id="reg"><div class="dialog-head"><h2>Every number (N01–N30)</h2><button class="close" aria-label="Close">×</button></div><div class="dialog-body"></div></dialog>
+<dialog id="map"><div class="dialog-head"><h2>Code map · feature → file</h2><button class="close" aria-label="Close">×</button></div><div class="dialog-body"></div></dialog>
+</body>
+</html>
